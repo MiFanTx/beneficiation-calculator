@@ -35,6 +35,7 @@
     .row-tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;min-width:0;margin:0 0 9px}
     .row-tools .row-name{flex:1 1 130px;min-width:0;font-weight:650}
     .row-tools select{min-width:0;max-width:100%;flex:0 1 auto}
+    .auto-source{display:inline-flex;align-items:center;min-height:44px;padding:5px 8px;border-radius:9px;background:var(--soft);color:var(--accent);font-size:.78rem;font-weight:650}
     .row-tools .remove{padding-inline:9px;color:var(--muted);margin-left:auto}
     input,select{background:#fcfefc;border:1px solid #b9cbbf;border-radius:9px;min-height:44px;padding:7px 8px;width:100%;min-width:0}
     select{width:auto;font-size:.85rem}
@@ -60,6 +61,9 @@
     .money dt{font-size:.88rem}.money dd{text-align:right}.money .spread{color:var(--accent)}.money .spread[data-negative="true"]{color:var(--warn)}
     fieldset{border:0;margin:0;padding:0;min-width:0} legend{padding:0;font-size:.82rem;font-weight:650;margin-bottom:5px}
     .switches{display:flex;gap:6px;margin-bottom:7px}.switches button[aria-pressed="true"]{background:var(--ink);color:white;border-color:var(--ink)}
+    .low-rate{margin-top:10px;border-top:1px solid var(--line);padding-top:6px}
+    .low-rate summary{font-size:.84rem}
+    .low-rate label{display:block;margin:5px 0;font-size:.8rem;font-weight:650}
     details.card{margin-bottom:18px} summary{font-weight:700;min-height:36px;padding:3px 0}
     details p{margin:6px 0}.price-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:12px 0 2px}
     table{width:100%;border-collapse:collapse;font-size:.83rem;font-variant-numeric:tabular-nums} caption{font-weight:750;text-align:left;margin-bottom:5px}
@@ -134,14 +138,21 @@
               <button type="button" data-tax="taxed" aria-pressed="false">含税价</button>
             </div>
           </fieldset>
-          <p class="help">手填单价优先，切换裸价/含税时不会换算手填数值。价差未扣选矿、运费等费用。</p>
+          <p class="help">低于 60 品位自动按浮选料计价；手填单价优先，不随裸价/含税切换换算。价差未扣选矿、运费等费用。</p>
+          <details class="low-rate">
+            <summary>补填 40 品位以下的浮选点价</summary>
+            <p class="help">原报价图未列 40 以下。填这一档的实际单品位价后，才会按同一公式计价。</p>
+            <label for="low-rate" id="low-rate-label">单品位裸价（元/点）</label>
+            <input id="low-rate" type="text" inputmode="decimal" autocomplete="off" placeholder="留空则不自动计价" aria-describedby="low-rate-note">
+            <div class="field-note" id="low-rate-note"></div>
+          </details>
         </section>
       </aside>
     </div>
     <details class="card">
       <summary>价格参考表与计算口径</summary>
       <p class="source">来源：你提供的二连浩特市萤石 2026 年 11 月指导价格图。仅供估算，不代表当前成交价。</p>
-      <p class="help">标准块、精粉以元/吨计，未列品位在相邻两档间线性估算，超范围不外推。浮选用料以品位数乘单品位价（50% 按 50 算）；小数品位沿用所在档，60% 用单列价格。浮选参考仅适用于易浮选原料。</p>
+      <p class="help">低于 60 品位一律按浮选料：吨价＝所在区间的单品位价 × 品位数。例如 50 品位裸价＝19 × 50＝950 元/吨。40 以下原图无点价，可在报价设置补填。60 及以上按各行选的类型计价；选浮选料时，恰好 60 品位使用单列价格。标准块、精粉在相邻两档之间线性估算，不外推。浮选参考仅适用于易浮选原料。</p>
       <div class="price-grid" id="quote-tables"></div>
       <p class="help formula">总重量守恒：进料吨数 = 各路出料吨数之和</p>
       <p class="help formula">CaF₂ 守恒：进料吨数 × 进料品位 = 各路出料（吨数 × 品位）之和</p>
@@ -156,15 +167,23 @@
       flotation: {name:'萤石浮选用料', rows:[[40,18,20.34],[45,18.5,20.91],[50,19,21.47],[55,19.5,22.04],[60,20,22.60]]},
     };
 
-    function priceQuote(type, grade, taxed) {
-      if (grade === null || !Object.hasOwn(quotes,type)) return null;
-      const rows = quotes[type].rows;
+    function usesFlotation(grade) {
+      return grade !== null && grade < 60 - 1e-10;
+    }
+
+    function priceQuote(type, grade, taxed, lowRate = null) {
+      const method = usesFlotation(grade) ? 'flotation' : type;
+      if (grade === null || !Object.hasOwn(quotes,method)) return null;
+      const rows = quotes[method].rows;
       const column = taxed ? 2 : 1;
       const lookupGrade = rows.find(row => Math.abs(row[0] - grade) < 1e-10)?.[0] ?? grade;
+      if (method === 'flotation' && lookupGrade < 40 && lowRate !== null) {
+        return {price:Math.round(lookupGrade * lowRate * 100) / 100,rate:lowRate,custom:true};
+      }
       if (lookupGrade < rows[0][0] || lookupGrade > rows.at(-1)[0]) return null;
       const lowerIndex = rows.findLastIndex(row => row[0] <= lookupGrade);
       const lower = rows[lowerIndex];
-      if (type === 'flotation') return {price:Math.round(lookupGrade * lower[column] * 100) / 100, note:'按品位点计价'};
+      if (method === 'flotation') return {price:Math.round(lookupGrade * lower[column] * 100) / 100,rate:lower[column]};
       if (lookupGrade === lower[0]) return {price:lower[column], note:'指导价'};
       const upper = rows[lowerIndex + 1];
       const estimate = lower[column] + (upper[column] - lower[column]) * (lookupGrade - lower[0]) / (upper[0] - lower[0]);
@@ -286,12 +305,15 @@
     const storageKey = 'mine-beneficiation-calculator-v1';
     const fieldNames = [['tons','吨数 (吨)'],['grade','品位 (%)'],['price','单价 (元/吨)']];
     const rowDefaults = (name,type = 'manual') => ({name,type,tons:'',grade:'',price:''});
-    const initial = () => ({tax:'bare',feed:rowDefaults('原矿'),products:[rowDefaults('高品位块矿','lump'),rowDefaults('中品位块矿','lump')],fines:rowDefaults('筛下物 + 沙子')});
+    const initial = () => ({tax:'bare',lowRates:{bare:'',taxed:''},feed:rowDefaults('原矿'),products:[rowDefaults('高品位块矿','lump'),rowDefaults('中品位块矿','lump')],fines:rowDefaults('筛下物 + 沙子')});
     function load() {
       try {
         const saved = JSON.parse(localStorage.getItem(storageKey));
         const usable = row => row && ['name','type',...fieldNames.map(([key]) => key)].every(key => typeof row[key] === 'string');
-        if (saved && ['bare','taxed'].includes(saved.tax) && usable(saved.feed) && usable(saved.fines) && Array.isArray(saved.products) && saved.products.length <= 24 && saved.products.every(usable)) return saved;
+        if (saved && ['bare','taxed'].includes(saved.tax) && usable(saved.feed) && usable(saved.fines) && Array.isArray(saved.products) && saved.products.length <= 24 && saved.products.every(usable)) {
+          const lowRates = Object.fromEntries(['bare','taxed'].map(mode => [mode,typeof saved.lowRates?.[mode] === 'string' ? saved.lowRates[mode] : '']));
+          return {...saved,lowRates};
+        }
       } catch {}
       return initial();
     }
@@ -344,7 +366,8 @@
       for (const [type,quote] of Object.entries(quotes)) source.append(element('option',{value:type,textContent:`参考${quote.name.replace('萤石','')}`}));
       source.value = row.type;
       source.addEventListener('change',() => { row.type = source.value; changed(); });
-      tools.append(source);
+      const autoSource = element('span',{className:'auto-source',textContent:'按浮选料计价',hidden:true});
+      tools.append(source,autoSource);
       if (kind === 'product') {
         const remove = element('button',{type:'button',className:'remove',textContent:'删除档'});
         remove.addEventListener('click',() => {
@@ -369,7 +392,7 @@
       }
       const hint = element('p',{className:'row-hint'});
       wrapper.append(tools,container,hint);
-      widgets.push({row,fields,hint,name});
+      widgets.push({row,fields,hint,name,source,autoSource});
       return wrapper;
     }
     function buildRows() {
@@ -387,6 +410,14 @@
       field.note.className = `field-note${entry.invalid ? ' error' : kind ? ' active' : ''}`;
     }
     function update() {
+      const rateText = state.lowRates[state.tax];
+      const lowRate = numberInput(rateText,1e12);
+      const rateInput = byId('low-rate');
+      if (rateInput.value !== rateText) rateInput.value = rateText;
+      rateInput.setAttribute('aria-invalid',String(lowRate.invalid));
+      byId('low-rate-label').textContent = `${state.tax === 'taxed' ? '单品位含税价' : '单品位裸价'}（元/点）`;
+      byId('low-rate-note').textContent = lowRate.invalid ? '填 0–1 万亿的数字' : '';
+      byId('low-rate-note').className = lowRate.invalid ? 'field-note error' : 'field-note';
       const parsed = widgets.map(({row}) => Object.fromEntries(fieldNames.map(([key]) => [key,numberInput(row[key],key === 'grade' ? 100 : 1e12)])));
       const inputs = parsed.map(({tons,grade}) => ({tons:tons.value,grade:grade.value}));
       const invalidBalance = parsed.some(({tons,grade}) => tons.invalid || grade.invalid);
@@ -394,18 +425,27 @@
         status:'warn',message:'请先修正标出的吨数或品位；暂不反推。',
         values:inputs.map(row => ({...row,mineral:row.tons === 0 ? 0 : row.tons !== null && row.grade !== null ? row.tons * row.grade / 100 : null})),
       } : balance(inputs);
-      const amounts = widgets.map(({row,fields,hint},index) => {
+      const amounts = widgets.map(({row,fields,hint,source,autoSource},index) => {
         const entry = parsed[index];
         const found = calculated.values[index];
+        const automaticFlotation = usesFlotation(found.grade);
+        source.hidden = automaticFlotation;
+        autoSource.hidden = !automaticFlotation;
         for (const key of ['tons','grade']) {
           const inferred = entry[key].value === null && !entry[key].invalid && found[key] !== null;
           const noGrade = key === 'grade' && found.tons === 0 && entry.grade.value === null;
           const error = key === 'grade' ? '填 0–100 的数字' : '填 0–1 万亿的数字';
           showField(fields[key],entry[key],inferred ? found[key] : null,entry[key].invalid ? error : inferred ? '平衡反推' : noGrade ? '零吨不需品位' : '',inferred ? 'inferred' : '');
         }
-        const autoPrice = entry.price.value === null && !entry.price.invalid && !entry.grade.invalid ? priceQuote(row.type,found.grade,state.tax === 'taxed') : null;
+        const autoPrice = entry.price.value === null && !entry.price.invalid && !entry.grade.invalid ? priceQuote(row.type,found.grade,state.tax === 'taxed',lowRate.value) : null;
         const price = entry.price.value ?? autoPrice?.price ?? null;
-        const priceNote = entry.price.invalid ? '填 0–1 万亿的数字' : autoPrice ? `参考 · ${autoPrice.note}` : entry.price.value !== null ? '手填' : found.tons === 0 ? '零吨不需单价' : row.type !== 'manual' && found.grade !== null ? '超报价范围，请手填' : '';
+        let priceNote = '';
+        if (entry.price.invalid) priceNote = '填 0–1 万亿的数字';
+        else if (entry.price.value !== null) priceNote = '手填';
+        else if (autoPrice) priceNote = autoPrice.rate === undefined ? `参考 · ${autoPrice.note}` : `${autoPrice.custom ? '自填点价' : '浮选'} · ${plain.format(found.grade)} × ${plain.format(autoPrice.rate)}`;
+        else if (found.tons === 0) priceNote = '零吨不需单价';
+        else if (automaticFlotation && found.grade < 40) priceNote = '请补 40 以下的点价';
+        else if (row.type !== 'manual' && found.grade !== null) priceNote = '超报价范围，请手填';
         showField(fields.price,entry.price,autoPrice?.price ?? null,priceNote,autoPrice ? 'quote' : '');
         const amount = found.tons === 0 ? 0 : found.tons !== null && price !== null ? found.tons * price : null;
         hint.textContent = `CaF₂ ${display(found.mineral,'吨')} · ${index === 0 ? '成本' : '货值'} ${money(amount)}`;
@@ -464,7 +504,7 @@
     });
     byId('demo').addEventListener('click',() => {
       if (hasInput() && !confirm('用示例替换当前输入和分档？')) return;
-      state = initial();
+      state = {...initial(),lowRates:state.lowRates};
       Object.assign(state.feed,{tons:'100',grade:'60',price:'900'});
       Object.assign(state.products[0],{tons:'35',grade:'85'});
       Object.assign(state.products[1],{tons:'30',grade:'65'});
@@ -472,6 +512,7 @@
       buildRows(); changed();
     });
     document.querySelectorAll('[data-tax]').forEach(button => button.addEventListener('click',() => { state.tax = button.dataset.tax; changed(); }));
+    byId('low-rate').addEventListener('input',event => { state.lowRates[state.tax] = event.target.value; changed(); });
     buildRows();
     showQuoteTables();
     update();
