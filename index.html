@@ -1,0 +1,480 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#17352a">
+  <title>选矿厂进出料计算器</title>
+  <style>
+    :root{--ink:#17352a;--muted:#4b645b;--line:#dbe5de;--paper:#f1f5ef;--white:#fff;--accent:#165f46;--soft:#e7f3ea;--warn:#8b3916;--warn-bg:#fff0e4;--radius:20px}
+    *{box-sizing:border-box}
+    body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.55 system-ui,"Microsoft YaHei",sans-serif}
+    h1,h2,h3,p,dl,dd{margin:0} button,input,select{font:inherit;color:inherit} button,select,summary{cursor:pointer}
+    button,a,input,select,summary{-webkit-tap-highlight-color:transparent}
+    :focus-visible{outline:3px solid #318361;outline-offset:2px}
+    [hidden]{display:none!important}
+    .shell{width:min(1120px,calc(100% - 40px));margin:auto}
+    .hero{background:#17352a;color:#f8fff8;padding:24px 0 30px;border-bottom:4px solid #97c89d}
+    .hero-inner{display:flex;align-items:end;justify-content:space-between;gap:20px;flex-wrap:wrap}
+    .eyebrow,.step{font-size:.76rem;font-weight:750;letter-spacing:.09em}
+    .eyebrow{display:flex;align-items:center;gap:8px;color:#b6dbbc}.gem{width:12px;height:12px;background:#b6dbbc;transform:rotate(45deg);border-radius:3px}
+    h1{font-size:clamp(1.65rem,4.5vw,2.65rem);line-height:1.2;margin:8px 0}
+    .hero p{color:#d2e6d6;font-size:.93rem}.actions{display:flex;gap:8px;flex-wrap:wrap}
+    button,.jump{display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--line);border-radius:10px;min-height:44px;padding:7px 13px;background:white;font-weight:650;font-size:.88rem;text-decoration:none}
+    button:hover,.jump:hover{border-color:var(--accent);background:var(--soft)}
+    .hero button,.jump{border-color:#749a87;background:transparent;color:#f8fff8}.hero button:hover,.jump:hover{background:#285541}
+    .hero .primary{background:#d4ebd5;border-color:#d4ebd5;color:#17352a}.hero .primary:hover{background:#e4f5e3}
+    .jump{display:none}
+    .layout{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap:18px;align-items:start;margin:20px 0}
+    .stack{display:grid;gap:14px;min-width:0}.card{background:var(--white);border:1px solid var(--line);border-radius:var(--radius);padding:17px}
+    .step{color:var(--accent);margin:0 0 1px}.card h2{font-size:1.18rem}.help,.source,.row-hint{font-size:.82rem;color:var(--muted)}
+    .section-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:9px}
+    .line-item{border-top:1px solid var(--line);padding:11px 0 0;margin-top:12px;min-width:0}
+    .row-tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;min-width:0;margin:0 0 9px}
+    .row-tools .row-name{flex:1 1 130px;min-width:0;font-weight:650}
+    .row-tools select{min-width:0;max-width:100%;flex:0 1 auto}
+    .row-tools .remove{padding-inline:9px;color:var(--muted);margin-left:auto}
+    input,select{background:#fcfefc;border:1px solid #b9cbbf;border-radius:9px;min-height:44px;padding:7px 8px;width:100%;min-width:0}
+    select{width:auto;font-size:.85rem}
+    .fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+    .field-label{display:block;font-size:.78rem;font-weight:660;margin-bottom:3px;white-space:nowrap}
+    .field-number{text-align:left;font-variant-numeric:tabular-nums;font-size:1rem}
+    .field-number::placeholder{color:#587067;opacity:1}
+    .field-number[data-kind="inferred"],.field-number[data-kind="quote"]{background:var(--soft);border-color:#90b5a0}
+    .field-number[data-kind="inferred"]::placeholder,.field-number[data-kind="quote"]::placeholder{color:#124a35;font-weight:700}
+    input[aria-invalid="true"]{border-color:#b94c2d;background:#fff6ef}
+    .field-note{margin-top:3px;font-size:.72rem;line-height:1.35;min-height:.97rem;color:var(--muted);overflow-wrap:anywhere}
+    .field-note.active{font-weight:650;color:var(--accent)}.field-note.error{color:var(--warn)}
+    .row-hint{margin-top:6px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+    #fines-card{border-left:4px solid #9ba988}
+    #summary{scroll-margin-top:12px;position:sticky;top:12px}
+    .status{margin:11px 0;padding:9px 11px;background:#eff4ef;border-radius:10px;font-size:.84rem;overflow-wrap:anywhere}
+    .status[data-tone="ok"]{color:#124a35;background:var(--soft)}.status[data-tone="warn"]{color:var(--warn);background:var(--warn-bg)}
+    .totals{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}
+    .metric{min-width:0;border:1px solid var(--line);border-radius:12px;padding:9px 10px}
+    .metric dt{font-size:.80rem;color:var(--muted)}.metric dd,.money dd{font-weight:720;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+    .metric dd{font-size:clamp(.95rem,2.3vw,1.15rem);margin-top:2px}.metric .secondary{font-size:.76rem;font-weight:500;color:var(--muted)}
+    .money div{display:grid;grid-template-columns:1fr minmax(0,auto);align-items:baseline;gap:6px;border-top:1px solid var(--line);padding:7px 0}
+    .money dt{font-size:.88rem}.money dd{text-align:right}.money .spread{color:var(--accent)}.money .spread[data-negative="true"]{color:var(--warn)}
+    fieldset{border:0;margin:0;padding:0;min-width:0} legend{padding:0;font-size:.82rem;font-weight:650;margin-bottom:5px}
+    .switches{display:flex;gap:6px;margin-bottom:7px}.switches button[aria-pressed="true"]{background:var(--ink);color:white;border-color:var(--ink)}
+    details.card{margin-bottom:18px} summary{font-weight:700;min-height:36px;padding:3px 0}
+    details p{margin:6px 0}.price-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:12px 0 2px}
+    table{width:100%;border-collapse:collapse;font-size:.83rem;font-variant-numeric:tabular-nums} caption{font-weight:750;text-align:left;margin-bottom:5px}
+    th,td{padding:5px 4px;border-bottom:1px solid var(--line);text-align:right} thead th{background:var(--soft)} tr>:first-child{text-align:left}
+    footer{padding:0 0 22px;text-align:center}.formula{color:var(--ink);font-weight:650}
+    @media(max-width:760px){.layout{grid-template-columns:minmax(0,1fr)}#summary{position:static}.jump{display:inline-flex}.price-grid{grid-template-columns:minmax(0,1fr)}}
+    @media(max-width:440px){.shell{width:calc(100% - 24px)}.hero{padding:17px 0 20px}.hero-inner{gap:12px}.card{padding:12px}.layout{gap:12px;margin:12px 0}.stack{gap:10px}.fields{gap:6px}.field-label{font-size:.73rem}.row-tools{gap:5px}.row-tools .row-name{flex-basis:104px}.row-tools select{font-size:.79rem;padding-inline:5px}.row-tools .remove{font-size:.77rem;padding-inline:5px}}
+  </style>
+</head>
+<body>
+  <header class="hero">
+    <div class="shell hero-inner">
+      <div>
+        <div class="eyebrow"><span class="gem" aria-hidden="true"></span> 萤石 · 现场测算</div>
+        <h1>选矿厂进出料计算器</h1>
+        <p>填已知的吨数、品位或单价，留空项自动试算。</p>
+      </div>
+      <div class="actions">
+        <button type="button" id="demo" class="primary">载入示例</button>
+        <button type="button" id="clear">清空数值</button>
+        <a class="jump" href="#summary">看汇总 ↓</a>
+      </div>
+    </div>
+  </header>
+  <main class="shell">
+    <div class="layout">
+      <div class="stack">
+        <section class="card" aria-labelledby="feed-title">
+          <div class="step">01 进料</div>
+          <h2 id="feed-title">原矿</h2>
+          <p class="help">进出重量须用同一口径，例如均为干吨。</p>
+          <div id="feed-row"></div>
+        </section>
+        <section class="card" aria-labelledby="products-title">
+          <div class="section-head">
+            <div><div class="step">02 出料</div><h2 id="products-title">出矿分档</h2></div>
+            <button type="button" id="add">＋ 增加一档</button>
+          </div>
+          <p class="help" id="products-help">档名可改成实际品位区间；品位栏填该档的平均品位，不默认取区间中点。</p>
+          <div id="product-rows"></div>
+        </section>
+        <section class="card" id="fines-card" aria-labelledby="fines-title">
+          <div class="step">03 单独计入</div>
+          <h2 id="fines-title">筛下物 + 沙子</h2>
+          <p class="help">没有筛下物和沙子就填 0 吨；有料但不计收入就填 0 元/吨。</p>
+          <div id="fines-row"></div>
+        </section>
+      </div>
+      <aside class="stack" id="summary" aria-labelledby="summary-title" tabindex="-1">
+        <section class="card">
+          <div class="step">测算结果</div>
+          <h2 id="summary-title">进出平衡与金额</h2>
+          <div id="balance-status" class="status" role="status"></div>
+          <dl class="totals">
+            <div class="metric"><dt>进料合计</dt><dd id="in-tons">—</dd><dd class="secondary" id="in-mineral">CaF₂ —</dd></div>
+            <div class="metric"><dt>出料合计</dt><dd id="out-tons">—</dd><dd class="secondary" id="out-mineral">CaF₂ —</dd></div>
+            <div class="metric"><dt>出料加权品位</dt><dd id="out-grade">—</dd></div>
+            <div class="metric"><dt>差额（进 − 出）</dt><dd id="diff-tons">—</dd><dd class="secondary" id="diff-mineral">CaF₂ —</dd></div>
+          </dl>
+          <dl class="money">
+            <div><dt>原矿成本</dt><dd id="cost">—</dd></div>
+            <div><dt>出料货值</dt><dd id="revenue">—</dd></div>
+            <div class="spread"><dt>货值 − 原矿成本</dt><dd id="spread">—</dd></div>
+          </dl>
+          <p class="help" id="money-hint"></p>
+        </section>
+        <section class="card" aria-label="报价设置">
+          <fieldset>
+            <legend>参考报价口径</legend>
+            <div class="switches">
+              <button type="button" data-tax="bare" aria-pressed="true">裸价</button>
+              <button type="button" data-tax="taxed" aria-pressed="false">含税价</button>
+            </div>
+          </fieldset>
+          <p class="help">手填单价优先，切换裸价/含税时不会换算手填数值。价差未扣选矿、运费等费用。</p>
+        </section>
+      </aside>
+    </div>
+    <details class="card">
+      <summary>价格参考表与计算口径</summary>
+      <p class="source">来源：你提供的二连浩特市萤石 2026 年 11 月指导价格图。仅供估算，不代表当前成交价。</p>
+      <p class="help">标准块、精粉以元/吨计，未列品位在相邻两档间线性估算，超范围不外推。浮选用料以品位数乘单品位价（50% 按 50 算）；小数品位沿用所在档，60% 用单列价格。浮选参考仅适用于易浮选原料。</p>
+      <div class="price-grid" id="quote-tables"></div>
+      <p class="help formula">总重量守恒：进料吨数 = 各路出料吨数之和</p>
+      <p class="help formula">CaF₂ 守恒：进料吨数 × 进料品位 = 各路出料（吨数 × 品位）之和</p>
+      <p class="help">反推假定没有未计入的损失或物料加入。推算值只显示在空格里，不会覆盖实测，计算使用未舍入数值。方程不能唯一确定时不猜填；价格不参与平衡。</p>
+    </details>
+    <footer class="source">仅在本机浏览器计算和保存输入，不上传业务数据。</footer>
+  </main>
+  <script id="model">
+    const quotes = {
+      lump: {name:'萤石标准块', rows:[[60,1400,1582],[65,1600,1808],[70,1800,2034],[75,2100,2373],[80,2500,2825],[85,2700,3051],[90,3000,3390],[95,3600,4068],[97,4000,4520],[98,4600,5198],[99,5000,5650]]},
+      powder: {name:'萤石精粉', rows:[[80,1592.92,1800],[85,1769.91,2000],[90,1946.90,2200],[92,2123.89,2400],[93,2389.38,2700],[94,2566.37,2900],[95,2654.87,3000],[96,2743.36,3100],[97,2831.86,3200],[97.5,2876.11,3250],[98,2920.35,3300]]},
+      flotation: {name:'萤石浮选用料', rows:[[40,18,20.34],[45,18.5,20.91],[50,19,21.47],[55,19.5,22.04],[60,20,22.60]]},
+    };
+
+    function priceQuote(type, grade, taxed) {
+      if (grade === null || !Object.hasOwn(quotes,type)) return null;
+      const rows = quotes[type].rows;
+      const column = taxed ? 2 : 1;
+      const lookupGrade = rows.find(row => Math.abs(row[0] - grade) < 1e-10)?.[0] ?? grade;
+      if (lookupGrade < rows[0][0] || lookupGrade > rows.at(-1)[0]) return null;
+      const lowerIndex = rows.findLastIndex(row => row[0] <= lookupGrade);
+      const lower = rows[lowerIndex];
+      if (type === 'flotation') return {price:Math.round(lookupGrade * lower[column] * 100) / 100, note:'按品位点计价'};
+      if (lookupGrade === lower[0]) return {price:lower[column], note:'指导价'};
+      const upper = rows[lowerIndex + 1];
+      const estimate = lower[column] + (upper[column] - lower[column]) * (lookupGrade - lower[0]) / (upper[0] - lower[0]);
+      return {price:Math.round(estimate * 100) / 100, note:'区间内插值'};
+    }
+
+    function balance(rows) {
+      const values = rows.map(({tons,grade}) => ({tons,grade,mineral:tons === 0 ? 0 : tons !== null && grade !== null ? tons * grade / 100 : null}));
+      const conflict = message => ({values,status:'warn',message});
+      const tolerance = Math.max(1e-8, 1e-12 * Math.max(...rows.map(row => row.tons ?? 0)));
+      if (rows.every(row => row.tons !== null && (row.tons === 0 || row.grade !== null))) {
+        const tonsDelta = values[0].tons - values.slice(1).reduce((sum,row) => sum + row.tons,0);
+        const mineralDelta = values[0].mineral - values.slice(1).reduce((sum,row) => sum + row.mineral,0);
+        if (Math.abs(tonsDelta) > tolerance || Math.abs(mineralDelta) > tolerance) {
+          return conflict('实填数据不平衡。请核对进出差额、品位和称重口径；不会覆盖实填值。');
+        }
+      }
+      const effective = rows.map(row => ({...row}));
+      const feed = values[0];
+      if (feed.tons !== null) {
+        const outputs = effective.slice(1);
+        const free = outputs.filter(row => row.tons === null);
+        const fixed = outputs.filter(row => row.tons !== null);
+        const remaining = feed.tons - fixed.reduce((sum,row) => sum + row.tons,0);
+        if (remaining < -tolerance) return conflict('已填出料吨数超过进料吨数，无法反推。');
+        if (remaining > tolerance && !free.length) return conflict('出料吨数少于进料吨数，且没有空白吨数可填；请核对是否漏计出料。');
+        if (Math.abs(remaining) <= tolerance) free.forEach(row => { row.tons = 0; });
+        if (feed.mineral !== null) {
+          const fixedMineral = fixed.reduce((sum,row) => sum + row.tons * (row.grade ?? 0) / 100,0);
+          const gradeCapacity = fixed.reduce((sum,row) => sum + (row.grade === null ? row.tons : 0),0);
+          const minGrade = free.length ? Math.min(...free.map(row => row.grade ?? 0)) : 0;
+          const maxGrade = free.length ? Math.max(...free.map(row => row.grade ?? 100)) : 0;
+          const freeTons = Math.max(0,remaining);
+          const minMineral = fixedMineral + freeTons * minGrade / 100;
+          const maxMineral = fixedMineral + gradeCapacity + freeTons * maxGrade / 100;
+          if (feed.mineral < minMineral - tolerance || feed.mineral > maxMineral + tolerance) {
+            return conflict('当前出料吨数与品位无法平衡进料 CaF₂ 含量；请核对实测数据。');
+          }
+          if (Math.abs(feed.mineral - minMineral) <= tolerance) {
+            fixed.filter(row => row.grade === null).forEach(row => { row.grade = 0; });
+            free.forEach(row => {
+              if (row.grade === null) row.grade = minGrade;
+              else if (row.grade > minGrade) row.tons = 0;
+            });
+          } else if (Math.abs(feed.mineral - maxMineral) <= tolerance) {
+            fixed.filter(row => row.grade === null).forEach(row => { row.grade = 100; });
+            free.forEach(row => {
+              if (row.grade === null) row.grade = maxGrade;
+              else if (row.grade < maxGrade) row.tons = 0;
+            });
+          }
+        }
+      }
+
+      const equations = [[],[]];
+      const totals = [0,0];
+      const variable = (tonsWeight,mineralWeight) => {
+        equations[0].push(tonsWeight);
+        equations[1].push(mineralWeight);
+        return equations[0].length - 1;
+      };
+      const expressions = effective.map(({tons,grade},index) => {
+        const sign = index === 0 ? 1 : -1;
+        if (tons !== null) totals[0] -= sign * tons;
+        if (tons === 0 || (tons !== null && grade !== null)) {
+          const mineral = tons * (grade ?? 0) / 100;
+          totals[1] -= sign * mineral;
+          return {tons,grade,mineral};
+        }
+        if (tons === null && grade !== null) return {tons,grade,tonsVar:variable(sign,sign * grade / 100)};
+        return {tons,grade,tonsVar:tons === null ? variable(sign,0) : undefined,mineralVar:variable(0,sign)};
+      });
+      const variableCount = equations[0].length;
+      const matrix = equations.map((coefficients,index) => [...coefficients,totals[index]]);
+      const pivots = [];
+      const epsilon = 1e-11;
+      for (let column = 0; column < variableCount && pivots.length < 2; column++) {
+        const rank = pivots.length;
+        const pivot = matrix.findIndex((row,index) => index >= rank && Math.abs(row[column]) > epsilon);
+        if (pivot === -1) continue;
+        [matrix[pivot],matrix[rank]] = [matrix[rank],matrix[pivot]];
+        const divisor = matrix[rank][column];
+        matrix[rank] = matrix[rank].map(value => value / divisor);
+        for (let other = 0; other < 2; other++) {
+          if (other === rank) continue;
+          const factor = matrix[other][column];
+          matrix[other] = matrix[other].map((value,index) => value - factor * matrix[rank][index]);
+        }
+        pivots.push(column);
+      }
+      if (matrix.slice(pivots.length).some(row => Math.abs(row[variableCount]) > tolerance)) {
+        return conflict('重量与 CaF₂ 含量不能同时守恒；请核对已填数据。');
+      }
+      const solved = [];
+      pivots.forEach((column,index) => {
+        const row = matrix[index];
+        if (row.slice(0,variableCount).every((value,other) => other === column || Math.abs(value) <= epsilon)) {
+          solved[column] = row[variableCount];
+        }
+      });
+      const clean = value => Math.abs(value) <= tolerance ? 0 : value;
+      const result = expressions.map((row,index) => {
+        const entered = rows[index];
+        const weight = row.tons ?? (solved[row.tonsVar] === undefined ? null : clean(solved[row.tonsVar]));
+        const amount = weight === 0 ? 0 : row.mineral ?? (row.grade !== null && weight !== null ? weight * row.grade / 100 : solved[row.mineralVar] ?? null);
+        const grade = entered.grade ?? (weight > 0 && amount !== null ? Math.max(0,Math.min(100,amount / weight * 100)) : null);
+        return {tons:weight,grade,mineral:amount};
+      });
+      if (result.some(({tons,mineral}) => tons < 0 || mineral < -tolerance || (tons !== null && mineral !== null && mineral > tons + tolerance))) {
+        return conflict('反推结果超出物理范围（负吨数或品位超出 0–100%）；请核对输入。');
+      }
+      const gapCount = result.reduce((count,row) => count + Number(row.tons === null) + Number(row.tons !== 0 && row.grade === null),0);
+      const inferred = result.some((row,index) => (rows[index].tons === null && row.tons !== null) || (rows[index].grade === null && row.grade !== null));
+      if (gapCount) return {values:result,status:'pending',message:`还有 ${gapCount} 项吨数或品位待确认，不能唯一反推。${inferred ? '已显示能确定的值。' : '请再填一项已知吨数或品位。'}`};
+      return {values:result,status:'ok',message:inferred ? '已按守恒反推空格；进出重量和 CaF₂ 含量平衡。' : '进出重量和 CaF₂ 含量平衡。'};
+    }
+  </script>
+  <script id="interface">
+    const storageKey = 'mine-beneficiation-calculator-v1';
+    const fieldNames = [['tons','吨数 (吨)'],['grade','品位 (%)'],['price','单价 (元/吨)']];
+    const rowDefaults = (name,type = 'manual') => ({name,type,tons:'',grade:'',price:''});
+    const initial = () => ({tax:'bare',feed:rowDefaults('原矿'),products:[rowDefaults('高品位块矿','lump'),rowDefaults('中品位块矿','lump')],fines:rowDefaults('筛下物 + 沙子')});
+    function load() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(storageKey));
+        const usable = row => row && ['name','type',...fieldNames.map(([key]) => key)].every(key => typeof row[key] === 'string');
+        if (saved && ['bare','taxed'].includes(saved.tax) && usable(saved.feed) && usable(saved.fines) && Array.isArray(saved.products) && saved.products.length <= 24 && saved.products.every(usable)) return saved;
+      } catch {}
+      return initial();
+    }
+    let state = load();
+    let widgets = [];
+    const byId = id => document.getElementById(id);
+    const formatter = new Intl.NumberFormat('zh-CN',{maximumFractionDigits:6});
+    const plain = new Intl.NumberFormat('zh-CN',{maximumFractionDigits:6,useGrouping:false});
+    const currency = new Intl.NumberFormat('zh-CN',{maximumFractionDigits:2});
+    const display = (number,unit) => number === null ? '—' : `${formatter.format(number)} ${unit}`;
+    const money = number => number === null ? '—' : `${currency.format(number)} 元`;
+    const total = numbers => numbers.includes(null) ? null : numbers.reduce((sum,value) => sum + value,0);
+    const diff = (left,right) => left === null || right === null ? null : left - right;
+    const cleanDiff = number => number !== null && Math.abs(number) < 1e-8 ? 0 : number;
+
+    function element(tag,properties = {}) {
+      return Object.assign(document.createElement(tag),properties);
+    }
+    function numberInput(text,max) {
+      const value = text.trim();
+      if (!value) return {value:null,invalid:false};
+      const valid = /^(?:\d+(?:\.\d*)?|\.\d+|\d{1,3}(?:,\d{3})+(?:\.\d*)?)$/.test(value);
+      const number = Number(value.replaceAll(',',''));
+      const invalid = !valid || !Number.isFinite(number) || number > max;
+      return {value:invalid ? null : number,invalid};
+    }
+    function persist() {
+      try { localStorage.setItem(storageKey,JSON.stringify(state)); } catch {}
+    }
+    function changed() { persist(); update(); }
+    function makeRow(row,kind,index) {
+      const wrapper = element('div',{className:'line-item'});
+      wrapper.setAttribute('role','group');
+      wrapper.setAttribute('aria-label',row.name || `出矿 ${index + 1}`);
+      const tools = element('div',{className:'row-tools'});
+      let name;
+      if (kind === 'product') {
+        name = element('input',{className:'row-name',value:row.name,maxLength:40,placeholder:'档名 / 品位区间'});
+        name.setAttribute('aria-label',`出矿 ${index + 1} 的档名 / 品位区间`);
+        tools.append(name);
+        name.addEventListener('input',() => {
+          row.name = name.value;
+          wrapper.setAttribute('aria-label',row.name || `出矿 ${index + 1}`);
+          changed();
+        });
+      }
+      const source = element('select');
+      source.setAttribute('aria-label','报价参考类型');
+      source.append(element('option',{value:'manual',textContent:'手填单价'}));
+      for (const [type,quote] of Object.entries(quotes)) source.append(element('option',{value:type,textContent:`参考${quote.name.replace('萤石','')}`}));
+      source.value = row.type;
+      source.addEventListener('change',() => { row.type = source.value; changed(); });
+      tools.append(source);
+      if (kind === 'product') {
+        const remove = element('button',{type:'button',className:'remove',textContent:'删除档'});
+        remove.addEventListener('click',() => {
+          if (fieldNames.some(([key]) => row[key]) && !confirm('删除这档及其已填数值？')) return;
+          state.products.splice(index,1);
+          buildRows(); changed(); byId('add').focus();
+        });
+        tools.append(remove);
+      }
+      const container = element('div',{className:'fields'});
+      const fields = {};
+      for (const [key,title] of fieldNames) {
+        const label = element('label');
+        const fieldId = `${kind}-${index}-${key}`;
+        const input = element('input',{id:fieldId,type:'text',className:'field-number',inputMode:'decimal',autocomplete:'off',value:row[key]});
+        const note = element('div',{id:`${fieldId}-note`,className:'field-note'});
+        input.setAttribute('aria-describedby',note.id);
+        label.append(element('span',{className:'field-label',textContent:title}),input,note);
+        input.addEventListener('input',() => { row[key] = input.value; changed(); });
+        fields[key] = {input,note};
+        container.append(label);
+      }
+      const hint = element('p',{className:'row-hint'});
+      wrapper.append(tools,container,hint);
+      widgets.push({row,fields,hint,name});
+      return wrapper;
+    }
+    function buildRows() {
+      widgets = [];
+      byId('feed-row').replaceChildren(makeRow(state.feed,'feed',0));
+      byId('product-rows').replaceChildren(...state.products.map((row,index) => makeRow(row,'product',index)));
+      byId('fines-row').replaceChildren(makeRow(state.fines,'fines',0));
+      byId('add').disabled = state.products.length >= 24;
+    }
+    function showField(field,entry,value,note,kind) {
+      field.input.setAttribute('aria-invalid',String(entry.invalid));
+      field.input.dataset.kind = kind;
+      field.input.placeholder = value === null ? '—' : plain.format(value);
+      field.note.textContent = note;
+      field.note.className = `field-note${entry.invalid ? ' error' : kind ? ' active' : ''}`;
+    }
+    function update() {
+      const parsed = widgets.map(({row}) => Object.fromEntries(fieldNames.map(([key]) => [key,numberInput(row[key],key === 'grade' ? 100 : 1e12)])));
+      const inputs = parsed.map(({tons,grade}) => ({tons:tons.value,grade:grade.value}));
+      const invalidBalance = parsed.some(({tons,grade}) => tons.invalid || grade.invalid);
+      const calculated = invalidBalance ? {
+        status:'warn',message:'请先修正标出的吨数或品位；暂不反推。',
+        values:inputs.map(row => ({...row,mineral:row.tons === 0 ? 0 : row.tons !== null && row.grade !== null ? row.tons * row.grade / 100 : null})),
+      } : balance(inputs);
+      const amounts = widgets.map(({row,fields,hint},index) => {
+        const entry = parsed[index];
+        const found = calculated.values[index];
+        for (const key of ['tons','grade']) {
+          const inferred = entry[key].value === null && !entry[key].invalid && found[key] !== null;
+          const noGrade = key === 'grade' && found.tons === 0 && entry.grade.value === null;
+          const error = key === 'grade' ? '填 0–100 的数字' : '填 0–1 万亿的数字';
+          showField(fields[key],entry[key],inferred ? found[key] : null,entry[key].invalid ? error : inferred ? '平衡反推' : noGrade ? '零吨不需品位' : '',inferred ? 'inferred' : '');
+        }
+        const autoPrice = entry.price.value === null && !entry.price.invalid && !entry.grade.invalid ? priceQuote(row.type,found.grade,state.tax === 'taxed') : null;
+        const price = entry.price.value ?? autoPrice?.price ?? null;
+        const priceNote = entry.price.invalid ? '填 0–1 万亿的数字' : autoPrice ? `参考 · ${autoPrice.note}` : entry.price.value !== null ? '手填' : found.tons === 0 ? '零吨不需单价' : row.type !== 'manual' && found.grade !== null ? '超报价范围，请手填' : '';
+        showField(fields.price,entry.price,autoPrice?.price ?? null,priceNote,autoPrice ? 'quote' : '');
+        const amount = found.tons === 0 ? 0 : found.tons !== null && price !== null ? found.tons * price : null;
+        hint.textContent = `CaF₂ ${display(found.mineral,'吨')} · ${index === 0 ? '成本' : '货值'} ${money(amount)}`;
+        return amount;
+      });
+      const [feed,...outputs] = calculated.values;
+      const outTons = total(outputs.map(row => row.tons));
+      const outMineral = total(outputs.map(row => row.mineral));
+      const outGrade = outTons > 0 && outMineral !== null ? outMineral / outTons * 100 : null;
+      const status = byId('balance-status');
+      if (status.textContent !== calculated.message) status.textContent = calculated.message;
+      status.dataset.tone = calculated.status;
+      const revenue = total(amounts.slice(1));
+      const spread = diff(revenue,amounts[0]);
+      const labels = {
+        'in-tons': display(feed.tons,'吨'), 'in-mineral': `CaF₂ ${display(feed.mineral,'吨')}`,
+        'out-tons': display(outTons,'吨'), 'out-mineral': `CaF₂ ${display(outMineral,'吨')}`,
+        'out-grade': display(outGrade,'%'), 'diff-tons': display(cleanDiff(diff(feed.tons,outTons)),'吨'),
+        'diff-mineral': `CaF₂ ${display(cleanDiff(diff(feed.mineral,outMineral)),'吨')}`,
+        cost: money(amounts[0]), revenue: money(revenue), spread: money(spread),
+        'money-hint': amounts.includes(null) ? '金额待补：有物料缺吨数或单价。' : calculated.status === 'warn' ? '金额仅按当前吨数及单价计，进出平衡未通过。' : '金额按各路吨数 × 单价分别计算。',
+      };
+      for (const [id,text] of Object.entries(labels)) byId(id).textContent = text;
+      byId('spread').parentElement.dataset.negative = String(spread < 0);
+      document.querySelectorAll('[data-tax]').forEach(button => button.setAttribute('aria-pressed',String(button.dataset.tax === state.tax)));
+    }
+    function showQuoteTables() {
+      const tables = Object.entries(quotes).map(([type,quote]) => {
+        const table = element('table');
+        table.createCaption().textContent = quote.name;
+        const perPoint = type === 'flotation';
+        const header = table.createTHead().insertRow();
+        for (const label of ['品位 %',perPoint ? '裸价 元/点' : '裸价 元/吨',perPoint ? '含税 元/点' : '含税 元/吨']) {
+          header.append(element('th',{scope:'col',textContent:label}));
+        }
+        const body = table.createTBody();
+        quote.rows.forEach(([grade,bare,taxed],index) => {
+          const item = body.insertRow();
+          const gradeLabel = perPoint && index < quote.rows.length - 1 ? `${grade}–<${quote.rows[index + 1][0]}` : String(grade);
+          item.append(element('th',{scope:'row',textContent:gradeLabel}));
+          [bare,taxed].forEach(price => { item.insertCell().textContent = formatter.format(price); });
+        });
+        return table;
+      });
+      byId('quote-tables').replaceChildren(...tables);
+    }
+    function hasInput() { return widgets.some(({row}) => fieldNames.some(([key]) => row[key].trim())); }
+    byId('add').addEventListener('click',() => {
+      state.products.push(rowDefaults(`出矿 ${state.products.length + 1}`,'lump'));
+      buildRows(); changed(); widgets.at(-2).name.focus();
+    });
+    byId('clear').addEventListener('click',() => {
+      if (!hasInput() || !confirm('清空所有数值？会保留档名和报价设置。')) return;
+      widgets.forEach(({row}) => fieldNames.forEach(([key]) => { row[key] = ''; }));
+      buildRows(); changed();
+    });
+    byId('demo').addEventListener('click',() => {
+      if (hasInput() && !confirm('用示例替换当前输入和分档？')) return;
+      state = initial();
+      Object.assign(state.feed,{tons:'100',grade:'60',price:'900'});
+      Object.assign(state.products[0],{tons:'35',grade:'85'});
+      Object.assign(state.products[1],{tons:'30',grade:'65'});
+      state.fines.price = '150';
+      buildRows(); changed();
+    });
+    document.querySelectorAll('[data-tax]').forEach(button => button.addEventListener('click',() => { state.tax = button.dataset.tax; changed(); }));
+    buildRows();
+    showQuoteTables();
+    update();
+  </script>
+</body>
+</html>
